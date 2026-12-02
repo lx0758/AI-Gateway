@@ -54,8 +54,8 @@ func (r *ModelRouter) Route(name string) (*RouteResult, error) {
 
 		providerImpl := provider.NewAutomatedProvider(
 			providerInfo.OpenAIChatCompletionsBaseURL,
-			providerInfo.AnthropicMessagesBaseURL,
 			providerInfo.OpenAIResponsesBaseURL,
+			providerInfo.AnthropicMessagesBaseURL,
 			providerInfo.APIKey,
 		)
 		result := RouteResult{

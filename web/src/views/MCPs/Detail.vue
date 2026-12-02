@@ -61,7 +61,7 @@
                 <el-switch v-model="row.enabled" @change="toggleToolEnabled(row)" />
               </template>
             </el-table-column>
-            <el-table-column :label="t('common.action')" width="150">
+            <el-table-column :label="t('common.action')" width="100">
               <template #default="{ row }">
                 <el-button link type="primary" @click="showToolDetail(row)">{{ t('common.detail') }}</el-button>
               </template>
@@ -99,7 +99,7 @@
                 <el-switch v-model="row.enabled" @change="toggleResourceEnabled(row)" />
               </template>
             </el-table-column>
-            <el-table-column :label="t('common.action')" width="150">
+            <el-table-column :label="t('common.action')" width="100">
               <template #default="{ row }">
                 <el-button link type="primary" @click="showResourceDetail(row)">{{ t('common.detail') }}</el-button>
               </template>
@@ -135,7 +135,7 @@
                 <el-switch v-model="row.enabled" @change="togglePromptEnabled(row)" />
               </template>
             </el-table-column>
-            <el-table-column :label="t('common.action')" width="150">
+            <el-table-column :label="t('common.action')" width="100">
               <template #default="{ row }">
                 <el-button link type="primary" @click="showPromptDetail(row)">{{ t('common.detail') }}</el-button>
               </template>

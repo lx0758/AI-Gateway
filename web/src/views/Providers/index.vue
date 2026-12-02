@@ -12,7 +12,7 @@
       </template>
       <el-table ref="tableRef" :data="providers" stripe v-loading="loading" @selection-change="handleSelectionChange" :default-sort="defaultSort" @sort-change="handleSortChange">
         <el-table-column type="selection" width="50" />
-        <el-table-column prop="name" :label="t('provider.name')" width="250" sortable>
+        <el-table-column prop="name" :label="t('provider.name')" width="200" sortable>
           <template #default="{ row }">
             <span>{{ row.name }}</span>
             <el-link v-if="row.homepage" :href="row.homepage" target="_blank" class="homepage-link" :title="t('provider.homepage')">
@@ -20,7 +20,7 @@
             </el-link>
           </template>
         </el-table-column>
-        <el-table-column :label="t('provider.billingType')" width="200">
+        <el-table-column :label="t('provider.billingType')" width="160">
           <template #default="{ row }">
             <el-tag v-if="row.billing_type" :type="billingTagType(row.billing_type)">
               {{ t('provider.billing.' + row.billing_type) }}
@@ -28,25 +28,22 @@
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column :label="t('provider.apiStyles')">
+        <el-table-column :label="t('provider.apiStyles')" min-width="200">
           <template #default="{ row }">
-            <el-tag v-if="row.openai_chat_completions_base_url" type="success" style="margin-right: 4px">OpenAI</el-tag>
-            <el-tag v-if="row.anthropic_messages_base_url" type="primary" style="margin-right: 4px">Anthropic</el-tag>
-            <el-tag v-if="row.openai_responses_base_url" type="warning">Responses</el-tag>
-            <span v-if="!row.openai_chat_completions_base_url && !row.anthropic_messages_base_url && !row.openai_responses_base_url">-</span>
+            <ProviderStyleTags :provider="row" />
           </template>
         </el-table-column>
-        <el-table-column :label="t('provider.models')" width="150" prop="models" sortable :sort-method="(a: any, b: any) => sortByArrayLength(a, b, 'models')">
+        <el-table-column :label="t('provider.models')" width="120" prop="models" sortable :sort-method="(a: any, b: any) => sortByArrayLength(a, b, 'models')">
           <template #default="{ row }">
             {{ row.models?.length || 0 }}
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.status')" width="150" prop="enabled" sortable :sort-method="(a: any, b: any) => sortByStatusThenName(a, b, tableRef)">
+        <el-table-column :label="t('common.status')" width="120" prop="enabled" sortable :sort-method="(a: any, b: any) => sortByStatusThenName(a, b, tableRef)">
           <template #default="{ row }">
             <el-switch v-model="row.enabled" @change="toggleEnabled(row)" />
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.action')" width="180">
+        <el-table-column :label="t('common.action')" width="150">
           <template #default="{ row }">
             <el-button link type="primary" @click="showDialog(row.id)">{{ t('common.edit') }}</el-button>
             <el-button link type="default" @click="goDetail(row.id)">{{ t('common.detail') }}</el-button>
@@ -56,19 +53,19 @@
       </el-table>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="editingId ? t('provider.editProvider') : t('provider.addProvider')">
+    <el-dialog v-model="dialogVisible" :title="editingId ? t('provider.editProvider') : t('provider.addProvider')" width="850px">
       <el-form :model="form" :rules="rules" ref="formRef" label-width="auto" v-loading="dialogLoading">
         <el-form-item :label="t('provider.name')" prop="name">
           <el-input v-model="form.name" />
         </el-form-item>
-        <el-form-item :label="'OpenAI BaseURL'">
+        <el-form-item :label="t('provider.openaiChatBaseURL')">
           <el-input v-model="form.openai_chat_completions_base_url" placeholder="https://api.openai.com/v1" />
         </el-form-item>
-        <el-form-item :label="'Anthropic BaseURL'">
-          <el-input v-model="form.anthropic_messages_base_url" placeholder="https://api.anthropic.com/v1" />
-        </el-form-item>
-        <el-form-item :label="'Responses BaseURL'">
+        <el-form-item :label="t('provider.openaiResponsesBaseURL')">
           <el-input v-model="form.openai_responses_base_url" placeholder="https://api.openai.com/v1" />
+        </el-form-item>
+        <el-form-item :label="t('provider.anthropicMessagesBaseURL')">
+          <el-input v-model="form.anthropic_messages_base_url" placeholder="https://api.anthropic.com/v1" />
         </el-form-item>
         <el-form-item :label="t('provider.key')" prop="api_key">
           <el-input v-model="form.api_key" type="password" show-password :placeholder="editingId ? t('provider.keyPlaceholder') : ''" />
@@ -102,7 +99,9 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Link } from '@element-plus/icons-vue'
+import ProviderStyleTags from '@/components/ProviderStyleTags.vue'
 import api from '@/api'
+import { billingTagType } from '@/utils/provider'
 import { getSortConfig, setSortConfig, removeSortConfig, sortByArrayLength, sortByStatusThenName } from '@/utils/tableSort'
 
 const { t } = useI18n()
@@ -143,14 +142,14 @@ function validateHomepage(rule: any, value: string, callback: any) {
 }
 
 const rules = computed(() => ({
-  name: [{ required: true, message: 'Required', trigger: 'blur' }],
-  api_key: editingId.value ? [] : [{ required: true, message: 'Required', trigger: 'blur' }],
+  name: [{ required: true, message: t('common.required'), trigger: 'blur' }],
+  api_key: editingId.value ? [] : [{ required: true, message: t('common.required'), trigger: 'blur' }],
   homepage: [{ validator: validateHomepage, trigger: 'blur' }]
 }))
 
 function validateBaseURL() {
   if (!form.openai_chat_completions_base_url && !form.anthropic_messages_base_url && !form.openai_responses_base_url) {
-    ElMessage.error('At least one BaseURL is required')
+    ElMessage.error(t('provider.atLeastOneBaseURL'))
     return false
   }
   return true
@@ -239,7 +238,7 @@ async function handleDelete(id: number) {
 
 async function handleBatchDelete() {
   if (selectedIds.value.length === 0) return
-  await ElMessageBox.confirm(t('common.confirm') + ` (${selectedIds.value.length} items)`, t('common.batchDelete'), { type: 'warning' })
+  await ElMessageBox.confirm(t('common.confirmSelectedCount', { count: selectedIds.value.length }), t('common.batchDelete'), { type: 'warning' })
   try {
     await Promise.all(selectedIds.value.map(id => api.delete(`/providers/${id}`)))
     ElMessage.success(t('common.success'))
@@ -256,13 +255,6 @@ async function toggleEnabled(row: any) {
 
 function goDetail(id: number) {
   router.push(`/providers/${id}`)
-}
-
-// 付费类型 tag 颜色：套餐 primary / 按量付费 success / 免费 info
-function billingTagType(billingType: string) {
-  if (billingType === 'subscription') return 'primary'
-  if (billingType === 'usage') return 'success'
-  return 'info'
 }
 
 function handleSortChange({ prop, order }: any) {

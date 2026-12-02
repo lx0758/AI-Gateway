@@ -2,7 +2,7 @@
   <div class="protocol-test-result">
     <div class="protocol-test-header">
       <el-tag :type="result.success ? 'success' : 'danger'" size="small">
-        {{ String(result.protocol || '').toUpperCase() }}
+        {{ protocolLabel(result.protocol) }}
       </el-tag>
       <span class="protocol-test-status">
         {{ result.success ? t('common.success') : t('common.error') }}
@@ -59,6 +59,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { protocolLabel } from '@/utils/provider'
 import { isLengthFinishReason } from '@/utils/testOptions'
 
 const props = defineProps<{ result: any }>()

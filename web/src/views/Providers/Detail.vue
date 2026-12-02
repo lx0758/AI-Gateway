@@ -9,9 +9,7 @@
     <el-card class="info-card">
       <el-descriptions :column="2" border>
         <el-descriptions-item :label="t('provider.apiStyles')">
-          <el-tag v-if="provider?.openai_chat_completions_base_url" type="success" style="margin-right: 4px">OpenAI</el-tag>
-          <el-tag v-if="provider?.anthropic_messages_base_url" type="primary" style="margin-right: 4px">Anthropic</el-tag>
-          <el-tag v-if="provider?.openai_responses_base_url" type="warning">Responses</el-tag>
+          <ProviderStyleTags :provider="provider" />
         </el-descriptions-item>
         <el-descriptions-item :label="t('provider.billingType')">
           <el-tag v-if="provider?.billing_type">
@@ -71,7 +69,7 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.action')" width="200">
+        <el-table-column :label="t('common.action')" width="150">
           <template #default="{ row }">
             <el-button link type="success" @click.stop="testModel(row)">{{ t('provider.test') }}</el-button>
             <el-button link type="primary" @click.stop="showEditDialog(row)">{{ t('common.edit') }}</el-button>
@@ -126,14 +124,14 @@
         <el-descriptions-item :label="t('common.name')">{{ detailModel?.display_name || '-' }}</el-descriptions-item>
         <el-descriptions-item :label="t('provider.contextWindow')">{{ formatContextInput(detailModel?.context_window || 0) }}</el-descriptions-item>
         <el-descriptions-item :label="t('provider.maxOutput')">{{ formatContextInput(detailModel?.max_output || 0) }}</el-descriptions-item>
-        <el-descriptions-item :label="t('provider.inputPrice')">${{ (detailModel?.input_price || 0).toFixed(4) }} / 1K tokens</el-descriptions-item>
-        <el-descriptions-item :label="t('provider.outputPrice')">${{ (detailModel?.output_price || 0).toFixed(4) }} / 1K tokens</el-descriptions-item>
+        <el-descriptions-item :label="t('provider.inputPrice')">{{ t('provider.pricePer1kTokens', { price: `$${(detailModel?.input_price || 0).toFixed(4)}` }) }}</el-descriptions-item>
+        <el-descriptions-item :label="t('provider.outputPrice')">{{ t('provider.pricePer1kTokens', { price: `$${(detailModel?.output_price || 0).toFixed(4)}` }) }}</el-descriptions-item>
         <el-descriptions-item :label="t('common.status')">
           <el-tag :type="availabilityTagType(detailModel?.availability)" size="small">
             {{ availabilityLabel(detailModel?.availability) }}
           </el-tag>
         </el-descriptions-item>
-        <el-descriptions-item :label="'Owned By'">{{ detailModel?.owned_by || '-' }}</el-descriptions-item>
+        <el-descriptions-item :label="t('provider.ownedBy')">{{ detailModel?.owned_by || '-' }}</el-descriptions-item>
         <el-descriptions-item :label="t('common.createdAt')">{{ formatDateTime(detailModel?.created_at) }}</el-descriptions-item>
         <el-descriptions-item :label="t('common.updatedAt')">{{ formatDateTime(detailModel?.updated_at) }}</el-descriptions-item>
       </el-descriptions>
@@ -183,6 +181,7 @@ import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Loading } from '@element-plus/icons-vue'
 import CopyButton from '@/components/CopyButton.vue'
+import ProviderStyleTags from '@/components/ProviderStyleTags.vue'
 import TestOptionsPanel from '@/components/TestOptionsPanel.vue'
 import ProtocolTestResult from '@/components/ProtocolTestResult.vue'
 import api from '@/api'
@@ -390,7 +389,7 @@ async function handleDelete(model: any) {
 
 async function handleBatchDelete() {
   if (selectedIds.value.length === 0) return
-  await ElMessageBox.confirm(t('common.confirm') + ` (${selectedIds.value.length} items)`, t('common.batchDelete'), { type: 'warning' })
+  await ElMessageBox.confirm(t('common.confirmSelectedCount', { count: selectedIds.value.length }), t('common.batchDelete'), { type: 'warning' })
   try {
     await Promise.all(selectedIds.value.map(id => api.delete(`/providers/${providerId}/models/${id}`)))
     ElMessage.success(t('common.success'))

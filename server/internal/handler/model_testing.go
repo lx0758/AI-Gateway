@@ -197,11 +197,11 @@ func (h *ModelTestHandler) TestCustomModel(c *gin.Context) {
 	if openAIResult != nil {
 		tests = append(tests, *openAIResult)
 	}
-	if anthropicResult != nil {
-		tests = append(tests, *anthropicResult)
-	}
 	if responsesResult != nil {
 		tests = append(tests, *responsesResult)
+	}
+	if anthropicResult != nil {
+		tests = append(tests, *anthropicResult)
 	}
 
 	resp := customModelTestResponse{
@@ -290,11 +290,11 @@ func (h *ModelTestHandler) TestProviderModel(c *gin.Context) {
 	if openAIResult != nil {
 		tests = append(tests, *openAIResult)
 	}
-	if anthropicResult != nil {
-		tests = append(tests, *anthropicResult)
-	}
 	if responsesResult != nil {
 		tests = append(tests, *responsesResult)
+	}
+	if anthropicResult != nil {
+		tests = append(tests, *anthropicResult)
 	}
 
 	resp := providerModelTestResponse{
@@ -324,8 +324,8 @@ type providerBasicInfo struct {
 	ID                           uint   `json:"id"`
 	Name                         string `json:"name"`
 	OpenAIChatCompletionsBaseURL string `json:"openai_chat_completions_base_url"`
-	AnthropicMessagesBaseURL     string `json:"anthropic_messages_base_url"`
 	OpenAIResponsesBaseURL       string `json:"openai_responses_base_url"`
+	AnthropicMessagesBaseURL     string `json:"anthropic_messages_base_url"`
 	Enabled                      bool   `json:"enabled"`
 }
 
@@ -401,13 +401,13 @@ func (h *ModelTestHandler) TestModel(c *gin.Context) {
 				protocolTests = append(protocolTests, result)
 			}
 
-			if j.mapping.Provider.AnthropicMessagesBaseURL != "" {
-				result := executeTest(j.mapping.Provider, j.pm, "anthropic", opts)
+			if j.mapping.Provider.OpenAIResponsesBaseURL != "" {
+				result := executeTest(j.mapping.Provider, j.pm, "responses", opts)
 				protocolTests = append(protocolTests, result)
 			}
 
-			if j.mapping.Provider.OpenAIResponsesBaseURL != "" {
-				result := executeTest(j.mapping.Provider, j.pm, "responses", opts)
+			if j.mapping.Provider.AnthropicMessagesBaseURL != "" {
+				result := executeTest(j.mapping.Provider, j.pm, "anthropic", opts)
 				protocolTests = append(protocolTests, result)
 			}
 
@@ -418,8 +418,8 @@ func (h *ModelTestHandler) TestModel(c *gin.Context) {
 					ID:                           j.mapping.Provider.ID,
 					Name:                         j.mapping.Provider.Name,
 					OpenAIChatCompletionsBaseURL: j.mapping.Provider.OpenAIChatCompletionsBaseURL,
-					AnthropicMessagesBaseURL:     j.mapping.Provider.AnthropicMessagesBaseURL,
 					OpenAIResponsesBaseURL:       j.mapping.Provider.OpenAIResponsesBaseURL,
+					AnthropicMessagesBaseURL:     j.mapping.Provider.AnthropicMessagesBaseURL,
 					Enabled:                      j.mapping.Provider.Enabled,
 				},
 				ProviderModel: modelBasicInfo{
@@ -471,8 +471,8 @@ func executeTest(p *model.Provider, pm *model.ProviderModel, protocol string, op
 
 	providerImpl := provider.NewAutomatedProvider(
 		p.OpenAIChatCompletionsBaseURL,
-		p.AnthropicMessagesBaseURL,
 		p.OpenAIResponsesBaseURL,
+		p.AnthropicMessagesBaseURL,
 		p.APIKey,
 	)
 	usage := &provider.Usage{}

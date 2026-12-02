@@ -12,28 +12,28 @@
       </template>
       <el-table ref="tableRef" :data="services" stripe v-loading="loading" @selection-change="handleSelectionChange" :default-sort="defaultSort" @sort-change="handleSortChange">
         <el-table-column type="selection" width="55" />
-        <el-table-column prop="name" :label="t('mcp.name')" width="220" sortable>
+        <el-table-column prop="name" :label="t('mcp.name')" min-width="180" sortable>
           <template #default="{ row }">
             <span>{{ row.name }}</span>
             <CopyButton :text="row.name" />
           </template>
         </el-table-column>
-        <el-table-column :label="t('mcp.type')" prop="type" sortable>
+        <el-table-column :label="t('mcp.type')" prop="type" width="150" sortable>
           <template #default="{ row }">
             <el-tag :type="row.type === 'remote' ? 'success' : 'info'">{{ row.type }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="t('mcp.tools')" prop="tool_count" sortable>
+        <el-table-column :label="t('mcp.tools')" prop="tool_count" width="120" sortable>
           <template #default="{ row }">
             {{ row.tool_count || 0 }}
           </template>
         </el-table-column>
-        <el-table-column :label="t('mcp.resources')" prop="resource_count" sortable>
+        <el-table-column :label="t('mcp.resources')" prop="resource_count" width="120" sortable>
           <template #default="{ row }">
             {{ row.resource_count || 0 }}
           </template>
         </el-table-column>
-        <el-table-column :label="t('mcp.prompts')" prop="prompt_count" sortable>
+        <el-table-column :label="t('mcp.prompts')" prop="prompt_count" width="120" sortable>
           <template #default="{ row }">
             {{ row.prompt_count || 0 }}
           </template>
@@ -48,7 +48,7 @@
             {{ row.last_sync_at ? new Date(row.last_sync_at).toLocaleString() : '-' }}
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.action')" width="180">
+        <el-table-column :label="t('common.action')" width="150">
           <template #default="{ row }">
             <el-button link type="primary" @click="showDialog(row.id)">{{ t('common.edit') }}</el-button>
             <el-button link type="default" @click="goDetail(row.id)">{{ t('common.detail') }}</el-button>

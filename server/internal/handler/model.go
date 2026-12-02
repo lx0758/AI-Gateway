@@ -52,6 +52,14 @@ type modelResponse struct {
 	Mappings         []mappingResponse `json:"mappings,omitempty"`
 }
 
+// 映射整体状态：0/1 表示映射自身开关，负数表示上游级联禁用原因。
+const (
+	mappingStatusDisabled                 = 0
+	mappingStatusEnabled                  = 1
+	mappingStatusProviderDisabled         = -1
+	mappingStatusProviderModelUnavailable = -2
+)
+
 type mappingResponse struct {
 	ID                uint                   `json:"id"`
 	ProviderID        uint                   `json:"provider_id"`
@@ -59,8 +67,7 @@ type mappingResponse struct {
 	ProviderModelName string                 `json:"provider_model_name"`
 	Weight            int                    `json:"weight"`
 	Enabled           bool                   `json:"enabled"`
-	ForcedDisabled    bool                   `json:"forced_disabled"`
-	DisableReason     string                 `json:"disable_reason,omitempty"`
+	Status            int                    `json:"status"`
 	Provider          *providerBasicResponse `json:"provider,omitempty"`
 	ModelInfo         *modelInfoResponse     `json:"model_info,omitempty"`
 }
@@ -74,8 +81,8 @@ type providerBasicResponse struct {
 	ID                           uint   `json:"id"`
 	Name                         string `json:"name"`
 	OpenAIChatCompletionsBaseURL string `json:"openai_chat_completions_base_url"`
-	AnthropicMessagesBaseURL     string `json:"anthropic_messages_base_url"`
 	OpenAIResponsesBaseURL       string `json:"openai_responses_base_url"`
+	AnthropicMessagesBaseURL     string `json:"anthropic_messages_base_url"`
 }
 
 func NewModelHandler() *ModelHandler {
@@ -97,8 +104,8 @@ func (h *ModelHandler) List(c *gin.Context) {
 			Order("weight DESC, id DESC").
 			Find(&mappings)
 
-	mappingResponses := make([]mappingResponse, len(mappings))
-	for j, mm := range mappings {
+		mappingResponses := make([]mappingResponse, len(mappings))
+		for j, mm := range mappings {
 			mappingResponses[j] = toMappingResponse(mm)
 		}
 
@@ -523,20 +530,21 @@ func (h *ModelHandler) UpdateMappingsOrder(c *gin.Context) {
 
 func toMappingResponse(m model.ModelMapping) mappingResponse {
 	var providerResp *providerBasicResponse
-	var forcedDisabled bool
-	var disableReason string
+	status := mappingStatusDisabled
+	if m.Enabled {
+		status = mappingStatusEnabled
+	}
 
 	if m.Provider != nil {
 		providerResp = &providerBasicResponse{
 			ID:                           m.Provider.ID,
 			Name:                         m.Provider.Name,
 			OpenAIChatCompletionsBaseURL: m.Provider.OpenAIChatCompletionsBaseURL,
-			AnthropicMessagesBaseURL:     m.Provider.AnthropicMessagesBaseURL,
 			OpenAIResponsesBaseURL:       m.Provider.OpenAIResponsesBaseURL,
+			AnthropicMessagesBaseURL:     m.Provider.AnthropicMessagesBaseURL,
 		}
 		if !m.Provider.Enabled {
-			forcedDisabled = true
-			disableReason = "provider_disabled"
+			status = mappingStatusProviderDisabled
 		}
 	}
 
@@ -548,9 +556,8 @@ func toMappingResponse(m model.ModelMapping) mappingResponse {
 			ContextWindow: m.ProviderModel.ContextWindow,
 			MaxOutput:     m.ProviderModel.MaxOutput,
 		}
-		if m.ProviderModel.Availability == model.AvailabilityUnavailable && !forcedDisabled {
-			forcedDisabled = true
-			disableReason = "provider_model_unavailable"
+		if status != mappingStatusProviderDisabled && m.ProviderModel.Availability == model.AvailabilityUnavailable {
+			status = mappingStatusProviderModelUnavailable
 		}
 	}
 
@@ -561,8 +568,7 @@ func toMappingResponse(m model.ModelMapping) mappingResponse {
 		ProviderModelName: providerModelName,
 		Weight:            m.Weight,
 		Enabled:           m.Enabled,
-		ForcedDisabled:    forcedDisabled,
-		DisableReason:     disableReason,
+		Status:            status,
 		Provider:          providerResp,
 		ModelInfo:         modelInfoResp,
 	}
@@ -629,4 +635,3 @@ func calculateMinTokens(mappings []model.ModelMapping) (int, int) {
 
 	return minContext, minOutput
 }
-

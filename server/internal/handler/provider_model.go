@@ -214,8 +214,8 @@ func (h *ProviderModelHandler) Sync(c *gin.Context) {
 
 	providerImpl := providerPkg.NewAutomatedProvider(
 		provider.OpenAIChatCompletionsBaseURL,
-		provider.AnthropicMessagesBaseURL,
 		provider.OpenAIResponsesBaseURL,
+		provider.AnthropicMessagesBaseURL,
 		provider.APIKey,
 	)
 	models, err := providerImpl.SyncModels(provider.ID)

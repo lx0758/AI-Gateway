@@ -152,43 +152,6 @@
 - **THEN** model_id、provider_id、provider_model_name、enabled 保持不变
 - **AND** 仅权重值被修改
 
-### Requirement: API 层排除禁用 Provider 的映射
-
-系统 SHALL 在所有 API 响应和统计计算中，过滤掉与禁用 Provider（Provider.enabled=false）关联的 ModelMappings。
-
-#### Scenario: Model 列表排除禁用 Provider 映射
-- **WHEN** 管理员请求 GET /api/v1/models
-- **AND** Model 有 ModelMappings，其中部分有 Provider.enabled=false
-- **THEN** 响应 mappings 数组仅包含 Provider.enabled=true 的映射
-- **AND** mapping_count 仅反映启用的 Provider 映射
-- **AND** min_context_window、min_max_output 仅从启用的 Provider 映射计算
-
-#### Scenario: Model 详情排除禁用 Provider 映射
-- **WHEN** 管理员请求 GET /api/v1/models/:id
-- **AND** Model 有 Provider.enabled=false 的 ModelMappings
-- **THEN** 响应 mappings 数组排除这些映射
-- **AND** 所有映射相关统计仅反映启用的 Provider 映射
-
-#### Scenario: Model 映射列表排除禁用 Provider 映射
-- **WHEN** 管理员请求 GET /api/v1/models/:id/mappings
-- **AND** Model 有 Provider.enabled=false 的 ModelMappings
-- **THEN** 响应 mappings 数组排除这些映射
-
-#### Scenario: Key 模型列表排除禁用 Provider 映射
-- **WHEN** 管理员请求 GET /api/v1/keys/:id/models
-- **AND** Model 有 Provider.enabled=false 的 ModelMappings
-- **THEN** 响应 mapping_count、min_context_window、min_max_output 仅从启用的 Provider 映射计算
-
-#### Scenario: 统计计算忽略禁用 Provider 映射
-- **WHEN** 系统计算 min_context_window 或 min_max_output
-- **AND** ModelMapping 有 Provider.enabled=false
-- **THEN** 该映射从计算中排除
-
-#### Scenario: Model 更新响应排除禁用 Provider 映射
-- **WHEN** 管理员通过 PUT /api/v1/models/:id 更新 Model
-- **AND** Model 有 Provider.enabled=false 的 ModelMappings
-- **THEN** 响应 mappings 数组排除这些映射
-
 ### Requirement: 同一模型下映射权重唯一
 
 系统 SHALL 保证同一 Model 下 ModelMapping 的权重恒为 `0..n-1` 连续整数且唯一。新增、删除、拖拽三处操作完成后均将全部映射归一化重编号；归一化不阻断操作、不返回错误。
@@ -279,8 +242,8 @@
 
 #### Scenario: 映射包含 Provider 信息
 - **WHEN** API 返回 ModelMapping
-- **THEN** 映射包含 provider 对象，带 {id, name, openai_base_url, anthropic_base_url}
-- **AND** UI 可以显示 Provider 名称和类型标签
+- **THEN** 映射包含 provider 对象，带 {id, name, openai_chat_completions_base_url, anthropic_messages_base_url, openai_responses_base_url, billing_type, enabled}
+- **AND** UI 可以显示 Provider 名称、协议类型标签与付费类型
 
 ### Requirement: Token 统计排除失效模型的映射
 
@@ -294,3 +257,103 @@
 #### Scenario: 全部映射指向失效模型时统计为空
 - **WHEN** 模型的所有启用映射均关联 `availability="unavailable"` 的 ProviderModel
 - **THEN** Token Summary 显示 "-"
+
+### Requirement: ModelMapping 响应包含整体状态码
+
+系统 SHALL 在 ModelMapping 响应中同时返回映射自身的 `enabled` 与表示整体有效状态的 `status`。`enabled` 保持持久化开关语义，`status` 用于管理端渲染。
+
+状态码定义：
+- `1`：映射自身启用且上游可用
+- `0`：映射自身被禁用
+- `-1`：厂商被禁用导致强制禁用
+- `-2`：厂商模型失效导致强制禁用
+- `-3` 及以下：预留给其他级联禁用原因
+
+#### Scenario: 映射启用且上游可用
+- **WHEN** ModelMapping.enabled=true
+- **AND** 关联 Provider.enabled=true
+- **AND** 关联 ProviderModel 可用
+- **THEN** 响应 status=1
+
+#### Scenario: 映射自身被禁用
+- **WHEN** ModelMapping.enabled=false
+- **AND** 关联 Provider.enabled=true
+- **AND** 关联 ProviderModel 可用
+- **THEN** 响应 status=0
+
+#### Scenario: 厂商禁用优先于厂商模型状态
+- **WHEN** 关联 Provider.enabled=false
+- **THEN** 响应 status=-1
+- **AND** 即使关联 ProviderModel 同时失效也返回 -1
+
+#### Scenario: 厂商模型失效
+- **WHEN** 关联 Provider.enabled=true
+- **AND** 关联 ProviderModel 失效
+- **THEN** 响应 status=-2
+
+#### Scenario: 厂商恢复后还原映射自身状态
+- **WHEN** 某映射因厂商禁用返回 status=-1
+- **AND** 管理员重新启用该厂商
+- **THEN** 该映射的 status 恢复为 0 或 1
+- **AND** 恢复值取决于映射自身的 enabled 字段，不被强制禁用状态改写
+
+### Requirement: 映射列表按整体状态渲染开关
+
+系统 SHALL 在模型详情页的映射列表中按 `status` 渲染状态开关，而不是只使用 `enabled`。
+
+#### Scenario: 正常状态可切换
+- **WHEN** 映射 status=1 或 status=0
+- **THEN** 状态开关显示为正常的开启或关闭
+- **AND** 管理员可以切换开关
+
+#### Scenario: 厂商禁用时置灰并提示
+- **WHEN** 映射 status=-1
+- **THEN** 状态开关显示为关闭且不可操作
+- **AND** 悬停提示"厂商已禁用"
+
+#### Scenario: 厂商模型失效时置灰并提示
+- **WHEN** 映射 status=-2
+- **THEN** 状态开关显示为关闭且不可操作
+- **AND** 悬停提示"厂商模型已失效"
+
+#### Scenario: 编辑强制禁用映射保留自身开关
+- **WHEN** 管理员编辑一个 status 为负数的映射
+- **THEN** 编辑表单仍按 `enabled` 回显映射自身的开关状态
+- **AND** 保存时使用 `enabled` 字段，不把强制禁用状态写回数据库
+
+### Requirement: 映射对话框标记已禁用厂商
+
+系统 SHALL 在模型映射新增/编辑对话框的厂商下拉中，将已禁用厂商以置灰方式提示，但不阻止管理员选择。
+
+#### Scenario: 已禁用厂商选项置灰
+- **WHEN** 管理员打开映射新增/编辑对话框
+- **AND** 某厂商 enabled=false
+- **THEN** 该厂商选项以置灰样式显示
+- **AND** 厂商名称紧邻位置显示"已禁用"标签
+- **AND** 该厂商仍可被选择
+
+#### Scenario: 已启用厂商正常显示
+- **WHEN** 管理员打开映射新增/编辑对话框
+- **AND** 某厂商 enabled=true
+- **THEN** 该厂商选项正常显示且可被选择
+
+### Requirement: 映射对话框展示厂商付费类型
+
+系统 SHALL 在映射新增/编辑对话框的厂商选项中展示厂商付费类型。
+
+#### Scenario: 展示付费类型
+- **WHEN** 厂商 billing_type 为 subscription、usage 或 free
+- **THEN** 该厂商选项展示对应翻译的付费类型标签
+
+#### Scenario: 未设置付费类型
+- **WHEN** 厂商 billing_type 为空
+- **THEN** 该厂商选项不展示付费类型标签
+
+### Requirement: 映射列表完整展示厂商类型标签
+
+系统 SHALL 在模型详情页的厂商类型列完整展示 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages 协议标签，按该顺序排列，不得因列宽不足而压缩或截断。
+
+#### Scenario: 多协议标签完整显示
+- **WHEN** 某映射的厂商同时支持 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages
+- **THEN** 三个协议标签全部可见且顺序一致
+- **AND** 空间不足时标签换行显示而不是被压缩

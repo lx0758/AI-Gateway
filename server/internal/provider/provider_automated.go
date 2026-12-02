@@ -10,26 +10,26 @@ import (
 type AutomatedProvider struct {
 	cfg               *Config
 	openAIProvider    Provider
-	anthropicProvider Provider
 	responsesProvider Provider
+	anthropicProvider Provider
 }
 
-func NewAutomatedProvider(openAIChatCompletionsBaseURL string, anthropicMessagesBaseURL string, openAIResponsesBaseURL string, apiKey string) *AutomatedProvider {
+func NewAutomatedProvider(openAIChatCompletionsBaseURL string, openAIResponsesBaseURL string, anthropicMessagesBaseURL string, apiKey string) *AutomatedProvider {
 	cfg := &Config{
 		OpenAIChatCompletionsBaseURL: openAIChatCompletionsBaseURL,
-		AnthropicMessagesBaseURL:     anthropicMessagesBaseURL,
 		OpenAIResponsesBaseURL:       openAIResponsesBaseURL,
+		AnthropicMessagesBaseURL:     anthropicMessagesBaseURL,
 		APIKey:                       apiKey,
 	}
 	p := AutomatedProvider{cfg: cfg}
 	if cfg.OpenAIChatCompletionsBaseURL != "" {
 		p.openAIProvider = NewOpenAIProvider(cfg)
 	}
-	if cfg.AnthropicMessagesBaseURL != "" {
-		p.anthropicProvider = NewAnthropicProvider(cfg)
-	}
 	if cfg.OpenAIResponsesBaseURL != "" {
 		p.responsesProvider = NewResponsesProvider(cfg)
+	}
+	if cfg.AnthropicMessagesBaseURL != "" {
+		p.anthropicProvider = NewAnthropicProvider(cfg)
 	}
 	return &p
 }
@@ -40,13 +40,13 @@ func (p *AutomatedProvider) SyncModels(providerID uint) ([]model.ProviderModel, 
 			return models, err
 		}
 	}
-	if p.anthropicProvider != nil {
-		if models, err := p.anthropicProvider.SyncModels(providerID); err == nil && models != nil {
+	if p.responsesProvider != nil {
+		if models, err := p.responsesProvider.SyncModels(providerID); err == nil && models != nil {
 			return models, err
 		}
 	}
-	if p.responsesProvider != nil {
-		if models, err := p.responsesProvider.SyncModels(providerID); err == nil && models != nil {
+	if p.anthropicProvider != nil {
+		if models, err := p.anthropicProvider.SyncModels(providerID); err == nil && models != nil {
 			return models, err
 		}
 	}
@@ -54,13 +54,13 @@ func (p *AutomatedProvider) SyncModels(providerID uint) ([]model.ProviderModel, 
 }
 
 func (p *AutomatedProvider) ExecuteOpenAIChatCompletionsRequest(ctx *gin.Context, pm *model.ProviderModel, usage *Usage) error {
-	// 原生优先，必须转换时按 Chat > Anthropic > Responses 顺位选择转换目标
+	// 原生优先，必须转换时按 Chat > Responses > Anthropic 顺位选择转换目标
 	finalProvider := p.openAIProvider
 	if finalProvider == nil {
-		finalProvider = p.anthropicProvider
+		finalProvider = p.responsesProvider
 	}
 	if finalProvider == nil {
-		finalProvider = p.responsesProvider
+		finalProvider = p.anthropicProvider
 	}
 	if finalProvider == nil {
 		return fmt.Errorf("provider has no available endpoint")

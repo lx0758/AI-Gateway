@@ -24,7 +24,7 @@
             {{ row.mapping_count }}
           </template>
         </el-table-column>
-        <el-table-column :label="t('models.contextWindow')" width="150" prop="min_context_window" sortable>
+        <el-table-column :label="t('models.contextWindow')" width="180" prop="min_context_window" sortable>
           <template #default="{ row }">
             <el-tooltip v-if="row.min_context_window > 0 || row.min_max_output > 0" 
               :content="`${row.min_context_window.toLocaleString()} / ${row.min_max_output.toLocaleString()}`" 
@@ -39,7 +39,7 @@
             <el-switch v-model="row.enabled" @change="toggleModelEnabled(row)" />
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.action')" width="240">
+        <el-table-column :label="t('common.action')" width="150">
           <template #default="{ row }">
             <el-button link type="primary" @click="showModelDialog(row)">{{ t('common.edit') }}</el-button>
             <el-button link type="default" @click="goDetail(row.id)">{{ t('common.detail') }}</el-button>
@@ -174,7 +174,7 @@ async function handleDeleteModel(id: number) {
 
 async function handleBatchDelete() {
   if (selectedIds.value.length === 0) return
-  await ElMessageBox.confirm(t('common.confirm') + ` (${selectedIds.value.length} items)`, t('common.batchDelete'), { type: 'warning' })
+  await ElMessageBox.confirm(t('common.confirmSelectedCount', { count: selectedIds.value.length }), t('common.batchDelete'), { type: 'warning' })
   try {
     await Promise.all(selectedIds.value.map(id => api.delete(`/models/${id}`)))
     ElMessage.success(t('common.success'))

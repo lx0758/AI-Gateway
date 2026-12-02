@@ -14,27 +14,27 @@ import (
 type ProviderHandler struct{}
 
 type createProviderRequest struct {
-	Name                          string `json:"name" binding:"required"`
-	OpenAIChatCompletionsBaseURL  string `json:"openai_chat_completions_base_url"`
-	AnthropicMessagesBaseURL      string `json:"anthropic_messages_base_url"`
-	OpenAIResponsesBaseURL        string `json:"openai_responses_base_url"`
-	APIKey                        string `json:"api_key" binding:"required"`
-	Homepage                      string `json:"homepage"`
-	BillingType                   string `json:"billing_type"`
-	Enabled                       *bool  `json:"enabled"`
-	Priority                      int    `json:"priority"`
+	Name                         string `json:"name" binding:"required"`
+	OpenAIChatCompletionsBaseURL string `json:"openai_chat_completions_base_url"`
+	OpenAIResponsesBaseURL       string `json:"openai_responses_base_url"`
+	AnthropicMessagesBaseURL     string `json:"anthropic_messages_base_url"`
+	APIKey                       string `json:"api_key" binding:"required"`
+	Homepage                     string `json:"homepage"`
+	BillingType                  string `json:"billing_type"`
+	Enabled                      *bool  `json:"enabled"`
+	Priority                     int    `json:"priority"`
 }
 
 type updateProviderRequest struct {
-	Name                          string  `json:"name"`
-	OpenAIChatCompletionsBaseURL  *string `json:"openai_chat_completions_base_url"`
-	AnthropicMessagesBaseURL      *string `json:"anthropic_messages_base_url"`
-	OpenAIResponsesBaseURL        *string `json:"openai_responses_base_url"`
-	APIKey                        string  `json:"api_key"`
-	Homepage                      *string `json:"homepage"`
-	BillingType                   *string `json:"billing_type"`
-	Enabled                       *bool   `json:"enabled"`
-	Priority                      *int    `json:"priority"`
+	Name                         string  `json:"name"`
+	OpenAIChatCompletionsBaseURL *string `json:"openai_chat_completions_base_url"`
+	OpenAIResponsesBaseURL       *string `json:"openai_responses_base_url"`
+	AnthropicMessagesBaseURL     *string `json:"anthropic_messages_base_url"`
+	APIKey                       string  `json:"api_key"`
+	Homepage                     *string `json:"homepage"`
+	BillingType                  *string `json:"billing_type"`
+	Enabled                      *bool   `json:"enabled"`
+	Priority                     *int    `json:"priority"`
 }
 
 // 付费类型值域：空串 = 未设置。binding tag 的 oneof 对指针空串与未传字段无法两全，
@@ -54,8 +54,8 @@ type providerResponse struct {
 	ID                           uint                    `json:"id"`
 	Name                         string                  `json:"name"`
 	OpenAIChatCompletionsBaseURL string                  `json:"openai_chat_completions_base_url"`
-	AnthropicMessagesBaseURL     string                  `json:"anthropic_messages_base_url"`
 	OpenAIResponsesBaseURL       string                  `json:"openai_responses_base_url"`
+	AnthropicMessagesBaseURL     string                  `json:"anthropic_messages_base_url"`
 	APIKeyMasked                 string                  `json:"api_key_masked"`
 	Homepage                     string                  `json:"homepage"`
 	BillingType                  string                  `json:"billing_type"`

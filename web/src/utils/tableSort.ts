@@ -92,7 +92,7 @@ function readOrder(tableRef: any): 'ascending' | 'descending' {
 }
 
 // 状态列排序助手（table-sorting 规格：状态排序以名称作为第二排序因子）：
-// - 升序语义：启用(true)在前；非布尔状态值（如 availability 三值）按字符串升序
+// - 升序语义：启用(true)在前；数字状态值（如映射 status）按有效状态降序；其他状态值按字符串升序
 // - 状态部分：返回值交给 orderBy 乘方向系数 → 随主列方向翻转
 // - 名称部分（第二因子）：固定顺序（字母在前、中文拼音在后）不随方向翻转——
 //   orderBy 会把返回值整体乘方向，故此处预乘当前方向予以抵消
@@ -111,6 +111,10 @@ export function sortByStatusThenName(
   if (statusA !== statusB) {
     if (typeof statusA === 'boolean' && typeof statusB === 'boolean') {
       return statusA ? -1 : 1 // 启用在前（方向由 orderBy 施加）
+    }
+    if (typeof statusA === 'number' && typeof statusB === 'number') {
+      // 映射状态：1 启用 > 0 禁用 > 负数级联禁用，升序时启用在前
+      return statusB - statusA
     }
     const sa = String(statusA ?? '')
     const sb = String(statusB ?? '')

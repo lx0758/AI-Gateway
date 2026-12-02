@@ -13,37 +13,37 @@
       <el-table ref="tableRef" :data="keys" stripe v-loading="loading" @selection-change="handleSelectionChange" :default-sort="defaultSort" @sort-change="handleSortChange">
         <el-table-column type="selection" width="50" />
         <el-table-column prop="name" :label="t('key.name')" width="180" sortable />
-        <el-table-column prop="key" :label="t('key.key')" width="240" />
-        <el-table-column :label="t('key.model')" prop="models" sortable :sort-method="(a: any, b: any) => sortByArrayLength(a, b, 'models')">
+        <el-table-column prop="key" :label="t('key.key')" min-width="240" />
+        <el-table-column :label="t('key.model')" prop="models" width="120" sortable :sort-method="(a: any, b: any) => sortByArrayLength(a, b, 'models')">
           <template #default="{ row }">
             <span v-if="!row.models_whitelist" style="color: #999">{{ t('key.allModels') }}</span>
             <span v-else>{{ t('key.allowedCount', { count: row.models?.length || 0 }) }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="t('mcp.tools')" prop="mcp_tools_count" sortable>
+        <el-table-column :label="t('mcp.tools')" prop="mcp_tools_count" width="120" sortable>
           <template #default="{ row }">
             <span v-if="!row.tools_whitelist" style="color: #999">{{ t('key.allModels') }}</span>
             <span v-else>{{ t('key.allowedCount', { count: row.mcp_tools_count }) }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="t('mcp.resources')" prop="mcp_resources_count" sortable>
+        <el-table-column :label="t('mcp.resources')" prop="mcp_resources_count" width="120" sortable>
           <template #default="{ row }">
             <span v-if="!row.resources_whitelist" style="color: #999">{{ t('key.allModels') }}</span>
             <span v-else>{{ t('key.allowedCount', { count: row.mcp_resources_count }) }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="t('mcp.prompts')" prop="mcp_prompts_count" sortable>
+        <el-table-column :label="t('mcp.prompts')" prop="mcp_prompts_count" width="120" sortable>
           <template #default="{ row }">
             <span v-if="!row.prompts_whitelist" style="color: #999">{{ t('key.allModels') }}</span>
             <span v-else>{{ t('key.allowedCount', { count: row.mcp_prompts_count }) }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.status')" width="150" prop="enabled" sortable :sort-method="(a: any, b: any) => sortByStatusThenName(a, b, tableRef)">
+        <el-table-column :label="t('common.status')" width="120" prop="enabled" sortable :sort-method="(a: any, b: any) => sortByStatusThenName(a, b, tableRef)">
           <template #default="{ row }">
             <el-switch v-model="row.enabled" @change="toggleEnabled(row)" />
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.action')" width="180">
+        <el-table-column :label="t('common.action')" width="150">
            <template #default="{ row }">
              <el-button link type="primary" @click="showDialog(row)">{{ t('common.edit') }}</el-button>
              <el-button link type="default" @click="goDetail(row.id)">{{ t('common.detail') }}</el-button>
@@ -194,7 +194,7 @@ async function handleDelete(id: number) {
 
 async function handleBatchDelete() {
   if (selectedIds.value.length === 0) return
-  await ElMessageBox.confirm(t('common.confirm') + ` (${selectedIds.value.length} items)`, t('common.batchDelete'), { type: 'warning' })
+  await ElMessageBox.confirm(t('common.confirmSelectedCount', { count: selectedIds.value.length }), t('common.batchDelete'), { type: 'warning' })
   try {
     await Promise.all(selectedIds.value.map(id => api.delete(`/keys/${id}`)))
     ElMessage.success(t('common.success'))

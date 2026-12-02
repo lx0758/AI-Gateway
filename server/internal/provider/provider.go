@@ -8,8 +8,8 @@ import (
 
 type Config struct {
 	OpenAIChatCompletionsBaseURL string
-	AnthropicMessagesBaseURL     string
 	OpenAIResponsesBaseURL       string
+	AnthropicMessagesBaseURL     string
 	APIKey                       string
 }
 

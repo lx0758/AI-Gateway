@@ -39,14 +39,12 @@
         <el-table-column :label="t('provider.name')" width="200">
           <template #default="{ row }">{{ row.provider?.name }}</template>
         </el-table-column>
-        <el-table-column :label="t('models.providerType')" width="200">
+        <el-table-column :label="t('models.providerType')" min-width="200">
           <template #default="{ row }">
-            <el-tag v-if="row.provider?.openai_chat_completions_base_url" type="success" size="small" style="margin-right: 4px">OpenAI</el-tag>
-            <el-tag v-if="row.provider?.anthropic_messages_base_url" type="primary" size="small" style="margin-right: 4px">Anthropic</el-tag>
-            <el-tag v-if="row.provider?.openai_responses_base_url" type="warning" size="small">Responses</el-tag>
+            <ProviderStyleTags :provider="row.provider" size="small" />
           </template>
         </el-table-column>
-        <el-table-column prop="provider_model_name" :label="t('modelMapping.actualModel')">
+        <el-table-column prop="provider_model_name" :label="t('modelMapping.actualModel')" width="300">
           <template #default="{ row }">
             <span>{{ row.provider_model_name }}</span>
             <CopyButton :text="row.provider_model_name" />
@@ -62,16 +60,19 @@
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.status')" width="150" prop="enabled" sortable :sort-method="(a: any, b: any) => sortByStatusThenName(a, b, tableRef, 'enabled', 'provider.name')">
+        <el-table-column :label="t('common.status')" width="120" prop="status" sortable :sort-method="(a: any, b: any) => sortByStatusThenName(a, b, tableRef, 'status', 'provider.name')">
           <template #default="{ row }">
-            <el-switch v-model="row.enabled" @change="toggleMappingEnabled(row)" />
+            <el-tooltip v-if="row.status < 0" :content="mappingStatusTooltip(row.status)" placement="top">
+              <el-switch :model-value="false" disabled />
+            </el-tooltip>
+            <el-switch v-else v-model="row.enabled" @change="toggleMappingEnabled(row)" />
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.action')" width="180">
+        <el-table-column :label="t('common.action')" width="150">
           <template #default="{ row }">
-            <el-button link type="success" size="small" @click="testSingleMapping(row)">{{ t('provider.test') }}</el-button>
-            <el-button link type="primary" size="small" @click="showMappingDialog(row)">{{ t('common.edit') }}</el-button>
-            <el-button link type="danger" size="small" @click="handleDeleteMapping(row.id)">{{ t('common.delete') }}</el-button>
+            <el-button link type="success" @click="testSingleMapping(row)">{{ t('provider.test') }}</el-button>
+            <el-button link type="primary" @click="showMappingDialog(row)">{{ t('common.edit') }}</el-button>
+            <el-button link type="danger" @click="handleDeleteMapping(row.id)">{{ t('common.delete') }}</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -81,7 +82,20 @@
       <el-form :model="mappingForm" :rules="mappingRules" ref="mappingFormRef" label-width="auto" v-loading="mappingDialogLoading">
         <el-form-item :label="t('provider.name')" prop="provider_id">
           <el-select v-model="mappingForm.provider_id" @change="handleProviderChange" style="width: 100%" filterable>
-            <el-option v-for="p in providers" :key="p.id" :label="p.name" :value="p.id" />
+            <el-option
+              v-for="p in providers"
+              :key="p.id"
+              :label="p.name"
+              :value="p.id"
+            >
+              <div class="provider-option" :class="{ 'provider-option-disabled': !p.enabled }">
+                <span class="provider-option-name">{{ p.name }}</span>
+                <el-tag v-if="!p.enabled" type="info" size="small">{{ t('common.disabled') }}</el-tag>
+                <el-tag v-if="p.billing_type" class="provider-billing-tag" :type="billingTagType(p.billing_type)" size="small">
+                  {{ t('provider.billing.' + p.billing_type) }}
+                </el-tag>
+              </div>
+            </el-option>
           </el-select>
         </el-form-item>
         <el-form-item :label="t('modelMapping.model')" prop="provider_model_id">
@@ -144,10 +158,12 @@ import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Rank, Loading } from '@element-plus/icons-vue'
 import CopyButton from '@/components/CopyButton.vue'
+import ProviderStyleTags from '@/components/ProviderStyleTags.vue'
 import TestOptionsPanel from '@/components/TestOptionsPanel.vue'
 import ProtocolTestResult from '@/components/ProtocolTestResult.vue'
 import Sortable from 'sortablejs'
 import api from '@/api'
+import { billingTagType } from '@/utils/provider'
 import { formatContextDisplay } from '@/utils/format'
 import { compareName, sortByStatusThenName } from '@/utils/tableSort'
 import {
@@ -176,14 +192,13 @@ interface Mapping {
   provider_model_name: string
   weight: number
   enabled: boolean
-  forced_disabled?: boolean
-  disable_reason?: string
+  status: number
   provider?: {
     id: number
     name: string
     openai_chat_completions_base_url: string
-    anthropic_messages_base_url: string
     openai_responses_base_url: string
+    anthropic_messages_base_url: string
   }
   model_info?: ModelInfo
 }
@@ -207,7 +222,6 @@ const mappingDialogLoading = ref(false)
 const submitting = ref(false)
 const editingMapping = ref<Mapping | null>(null)
 const mappingFormRef = ref()
-let providersLoaded = false
 let sortableInstance: Sortable | null = null
 
 const testing = ref(false)
@@ -307,10 +321,7 @@ function handleSelectionChange(selection: Mapping[]) {
 }
 
 async function showMappingDialog(mapping?: Mapping) {
-  if (!providersLoaded) {
-    await fetchProviders()
-    providersLoaded = true
-  }
+  await fetchProviders()
   editingMapping.value = mapping || null
   Object.assign(mappingForm, {
     provider_id: mapping?.provider_id || null,
@@ -354,7 +365,7 @@ async function handleDeleteMapping(mappingId: number) {
 
 async function handleBatchDelete() {
   if (selectedIds.value.length === 0) return
-  await ElMessageBox.confirm(t('common.confirm') + ` (${selectedIds.value.length} items)`, t('common.batchDelete'), { type: 'warning' })
+  await ElMessageBox.confirm(t('common.confirmSelectedCount', { count: selectedIds.value.length }), t('common.batchDelete'), { type: 'warning' })
   try {
     await Promise.all(selectedIds.value.map(id => api.delete(`/models/${modelId}/mappings/${id}`)))
     ElMessage.success(t('common.success'))
@@ -363,6 +374,12 @@ async function handleBatchDelete() {
   } catch (e: any) {
     ElMessage.error(e.response?.data?.error || t('common.error'))
   }
+}
+
+function mappingStatusTooltip(status: number): string {
+  if (status === -1) return t('models.forcedDisabledByProvider')
+  if (status === -2) return t('models.forcedDisabledByModel')
+  return t('models.forcedDisabledByOther')
 }
 
 async function toggleMappingEnabled(mapping: Mapping) {
@@ -428,6 +445,27 @@ async function startTest() {
   margin-top: 20px;
   display: flex;
   gap: 10px;
+}
+
+.provider-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.provider-option-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.provider-billing-tag {
+  margin-left: auto;
+}
+
+.provider-option-disabled {
+  opacity: 0.5;
 }
 
 .drag-handle {
