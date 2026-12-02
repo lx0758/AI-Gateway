@@ -17,7 +17,10 @@ POST /api/v1/providers/:id/test-custom
 请求体:
 ```json
 {
-  "model_id": "gpt-4-turbo"
+  "model_id": "gpt-4-turbo",
+  "custom_headers": {"x-opencode-session": "test-abc"},
+  "prompt": "简短介绍一下自己。",
+  "max_tokens": 4096
 }
 ```
 
@@ -45,6 +48,12 @@ POST /api/v1/providers/:id/test-custom
 - **THEN** 系统为每个已配置的协议各执行一次测试
 - **AND** 返回对应的多个测试结果
 
+#### Scenario: 自定义测试携带可选测试选项
+
+- **WHEN** 用户提交 `custom_headers`、`prompt` 或 `max_tokens`
+- **THEN** 系统将该测试选项应用到本次自定义模型测试
+- **AND** 返回包含思考内容与结束原因的测试结果
+
 #### Scenario: Provider 不存在
 
 - **WHEN** Provider ID 不存在
@@ -62,25 +71,33 @@ POST /api/v1/providers/:id/test-custom
 
 ### Requirement: 自定义模型测试 UI
 
-系统 SHALL 在 Provider 详情页提供自定义模型测试入口。
+系统 SHALL 在 Provider 详情页提供自定义模型测试入口，并将模型 ID 输入与测试选项合并在同一个测试弹窗中。
 
 #### Scenario: 点击自定义测试按钮
 
 - **WHEN** 用户在 Provider 详情页点击"自定义测试"按钮
-- **THEN** 系统弹出输入框，提示用户输入模型 ID
+- **THEN** 系统打开测试弹窗
+- **AND** 弹窗内提供模型 ID、测试提示词、最大输出 tokens 与自定义请求头输入
+- **AND** 在用户点击开始测试前不发起请求
 
 #### Scenario: 提交自定义模型 ID 进行测试
 
-- **WHEN** 用户输入模型 ID 并确认
+- **WHEN** 用户输入模型 ID 并点击开始测试
 - **THEN** 系统调用自定义测试 API
-- **AND** 在测试结果对话框中展示测试结果
+- **AND** 在同一个测试弹窗中展示测试结果
+
+#### Scenario: 模型 ID 为空
+
+- **WHEN** 用户未填写模型 ID 就点击开始测试
+- **THEN** 系统在模型 ID 输入框下提示必填
+- **AND** 不发起测试请求
 
 #### Scenario: 取消自定义测试输入
 
-- **WHEN** 用户取消输入
-- **THEN** 系统关闭输入框，不执行任何操作
+- **WHEN** 用户关闭测试弹窗
+- **THEN** 系统不执行任何测试请求
 
 #### Scenario: 测试结果展示
 
 - **WHEN** 自定义测试完成
-- **THEN** 系统以与现有模型测试相同的格式展示结果（协议、成功/失败、延迟、Token、响应内容、错误信息）
+- **THEN** 系统以与现有模型测试相同的格式展示结果（协议、成功/失败、延迟、Token、思考内容、正文、结束原因、错误信息）

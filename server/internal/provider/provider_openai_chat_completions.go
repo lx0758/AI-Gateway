@@ -1,7 +1,7 @@
 package provider
 
 import (
-"bufio"
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -147,6 +147,7 @@ func (m *OpenAIProvider) ExecuteOpenAIChatCompletionsRequest(c *gin.Context, pm 
 	}
 
 	req = req.WithContext(c.Request.Context())
+	applyClientHeaders(c, req)
 	req.Header.Set("Authorization", "Bearer "+m.cfg.APIKey)
 	req.Header.Set("Content-Type", "application/json")
 
@@ -275,13 +276,11 @@ func (m *OpenAIProvider) copyOpenAIResponse(dst io.Writer, src io.Reader, usage 
 	return nil
 }
 
-
 func (m *OpenAIProvider) isStreaming(resp *http.Response) bool {
 	contentType := resp.Header.Get("Content-Type")
 	return len(resp.Header["Transfer-Encoding"]) > 0 ||
 		(len(contentType) > 0 && len(contentType) >= 17 && contentType[:17] == "text/event-stream")
 }
-
 
 func (m *AnthropicProvider) ExecuteOpenAIChatCompletionsRequest(c *gin.Context, pm *model.ProviderModel, usage *Usage) error {
 	body, err := io.ReadAll(c.Request.Body)
@@ -320,6 +319,7 @@ func (m *AnthropicProvider) ExecuteOpenAIChatCompletionsRequest(c *gin.Context, 
 	}
 
 	req = req.WithContext(c.Request.Context())
+	applyClientHeaders(c, req)
 	req.Header.Set("x-api-key", m.cfg.APIKey)
 	req.Header.Set("anthropic-version", "2023-06-01")
 	req.Header.Set("Content-Type", "application/json")
@@ -983,6 +983,7 @@ func (m *ResponsesProvider) ExecuteOpenAIChatCompletionsRequest(c *gin.Context, 
 		return err
 	}
 	req = req.WithContext(c.Request.Context())
+	applyClientHeaders(c, req)
 	req.Header.Set("Authorization", "Bearer "+m.cfg.APIKey)
 	req.Header.Set("Content-Type", "application/json")
 
@@ -1059,9 +1060,9 @@ func convertChatRequestToResponses(body []byte, upstreamModel string) (map[strin
 			}
 		case "tool":
 			input = append(input, map[string]interface{}{
-				"type":   "function_call_output",
+				"type":    "function_call_output",
 				"call_id": respString(msg["tool_call_id"]),
-				"output": outputToText(msg["content"]),
+				"output":  outputToText(msg["content"]),
 			})
 		case "assistant":
 			if reasoning := respString(msg["reasoning_content"]); reasoning == "" {

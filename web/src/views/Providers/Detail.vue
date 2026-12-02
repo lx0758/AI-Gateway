@@ -143,55 +143,60 @@
       </div>
     </el-dialog>
 
-    <el-dialog v-model="testDialogVisible" :title="t('provider.testModel') + ': ' + (testModelInfo?.model_id || '')" width="600px">
-      <div v-if="testingModel" style="text-align: center; padding: 20px;">
-        <el-icon class="is-loading" :size="32"><Loading /></el-icon>
-        <p>{{ t('common.loading') }}</p>
-      </div>
-      <div v-else>
-        <div v-if="testResults.length === 0" style="text-align: center; padding: 20px; color: #909399;">
-          {{ t('common.noData') }}
+    <el-dialog v-model="testDialogVisible" :title="testDialogTitle" width="700px">
+      <div class="test-dialog-content" style="padding-top: 4px">
+        <div v-if="testMode === 'custom'" class="custom-model-field">
+          <span class="field-label">{{ t('provider.modelId') }}</span>
+          <el-input
+            v-model="testCustomModelID"
+            :placeholder="t('provider.customTestPrompt')"
+            @input="customModelIDError = ''"
+          />
+          <div v-if="customModelIDError" class="field-error">{{ customModelIDError }}</div>
         </div>
-        <div v-for="(result, idx) in testResults" :key="idx" class="test-result-item">
-          <div class="test-result-header">
-            <el-tag :type="result.success ? 'success' : 'danger'" size="large">
-              {{ result.protocol.toUpperCase() }} - {{ result.success ? t('common.success') : t('common.error') }}
-            </el-tag>
-            <span class="test-result-method">
-              {{ result.call_method === 'direct' ? t('provider.directCall') : t('provider.protocolConvert') }}
-            </span>
+        <TestOptionsPanel ref="testOptionsRef" v-model:prompt="testPrompt" v-model:headers="testHeaders" v-model:maxTokens="testMaxTokens" />
+        <div v-if="testingModel" style="text-align: center; padding: 20px;">
+          <el-icon class="is-loading" :size="32"><Loading /></el-icon>
+          <p>{{ t('common.loading') }}</p>
+        </div>
+        <div v-else class="test-results-list" style="display: flex; flex-direction: column; gap: 12px; margin-top: 12px;">
+          <div v-if="testResults.length === 0" style="text-align: center; padding: 20px; color: #909399;">
+            {{ t('provider.testNotStarted') }}
           </div>
-          <el-descriptions :column="2" border size="small">
-            <el-descriptions-item :label="t('provider.latency')">{{ result.latency_ms }} ms</el-descriptions-item>
-            <el-descriptions-item :label="t('usage.totalTokens')">{{ result.input_tokens }} / {{ result.output_tokens }}</el-descriptions-item>
-          </el-descriptions>
-          <div v-if="result.response" class="test-response">
-            <div class="test-response-label">{{ t('provider.response') }}:</div>
-            <div class="test-response-content">{{ result.response }}</div>
-          </div>
-          <div v-if="result.error" class="test-error">
-            <div class="test-error-label">{{ t('usage.error') }}:</div>
-            <div class="test-error-content">{{ result.error }}</div>
-          </div>
+          <ProtocolTestResult v-for="(result, idx) in testResults" :key="idx" :result="result" />
         </div>
       </div>
       <template #footer>
         <el-button @click="testDialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="testingModel" @click="startTest">
+          {{ testResults.length > 0 ? t('provider.retest') : t('provider.startTest') }}
+        </el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Loading } from '@element-plus/icons-vue'
 import CopyButton from '@/components/CopyButton.vue'
+import TestOptionsPanel from '@/components/TestOptionsPanel.vue'
+import ProtocolTestResult from '@/components/ProtocolTestResult.vue'
 import api from '@/api'
 import { formatDateTime, formatContextDisplay, formatContextInput, parseContextString } from '@/utils/format'
 import { getSortConfig, setSortConfig, removeSortConfig, sortByPropAsc, sortByStatusThenName } from '@/utils/tableSort'
+import {
+  DEFAULT_TEST_MAX_TOKENS,
+  DEFAULT_TEST_PROMPT,
+  type HeaderRow,
+  buildTestOptionsPayload,
+  loadTestOptions,
+  saveTestOptions,
+  testOptionsScope
+} from '@/utils/testOptions'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -214,8 +219,20 @@ const testDialogVisible = ref(false)
 const testingModel = ref(false)
 const testModelInfo = ref<any>(null)
 const testResults = ref<any[]>([])
+const testHeaders = ref<HeaderRow[]>([])
+const testMaxTokens = ref(DEFAULT_TEST_MAX_TOKENS)
+const testPrompt = ref(DEFAULT_TEST_PROMPT)
+const testMode = ref<'model' | 'custom'>('model')
+const testCustomModelID = ref('')
+const customModelIDError = ref('')
+const testOptionsRef = ref()
 
 const providerId = route.params.id as string
+const testScope = testOptionsScope('provider', providerId)
+const testDialogTitle = computed(() => {
+  if (testMode.value === 'custom') return t('provider.customTest')
+  return `${t('provider.testModel')}: ${testModelInfo.value?.model_id || ''}`
+})
 
 // 模型可用性三态：未知（info）/ 可用（success）/ 失效（danger）
 function availabilityTagType(availability?: string) {
@@ -384,53 +401,60 @@ async function handleBatchDelete() {
   }
 }
 
-async function testModel(model: any) {
-  testModelInfo.value = model
+function openTestDialog(mode: 'model' | 'custom', info: any) {
+  testMode.value = mode
+  testModelInfo.value = info
+  testCustomModelID.value = ''
+  customModelIDError.value = ''
   testResults.value = []
-  testingModel.value = true
+  const saved = loadTestOptions(testScope)
+  testPrompt.value = saved.prompt
+  testHeaders.value = saved.headers
+  testMaxTokens.value = saved.max_tokens
   testDialogVisible.value = true
-  
-  try {
-    const res = await api.post(`/providers/${providerId}/models/${model.id}/test`)
-    testResults.value = res.data.tests || []
-  } catch (e: any) {
-    ElMessage.error(e.response?.data?.error || t('common.error'))
-    testDialogVisible.value = false
-  } finally {
-    testingModel.value = false
-  }
 }
 
-async function testCustomModel() {
-  try {
-    const { value: modelId } = await ElMessageBox.prompt(
-      t('provider.customTestPrompt'),
-      t('provider.customTest'),
-      {
-        confirmButtonText: t('provider.test'),
-        cancelButtonText: t('common.cancel'),
-        inputPattern: /\S+/,
-        inputErrorMessage: t('common.required')
-      }
-    )
-    if (!modelId) return
+function testModel(model: any) {
+  openTestDialog('model', model)
+}
 
-    testModelInfo.value = { model_id: modelId }
-    testResults.value = []
-    testingModel.value = true
-    testDialogVisible.value = true
+function testCustomModel() {
+  openTestDialog('custom', null)
+}
 
-    try {
-      const res = await api.post(`/providers/${providerId}/test-custom`, { model_id: modelId })
-      testResults.value = res.data.tests || []
-    } catch (e: any) {
-      ElMessage.error(e.response?.data?.error || t('common.error'))
-      testDialogVisible.value = false
-    } finally {
-      testingModel.value = false
+async function startTest() {
+  let customModelID = ''
+  if (testMode.value === 'custom') {
+    customModelID = testCustomModelID.value.trim()
+    if (!customModelID) {
+      customModelIDError.value = t('common.required')
+      return
     }
-  } catch {
-    // user cancelled
+    customModelIDError.value = ''
+  }
+
+  if (!testOptionsRef.value?.validate?.()) return
+
+  const options = { prompt: testPrompt.value, headers: testHeaders.value, max_tokens: testMaxTokens.value }
+  saveTestOptions(testScope, options)
+  const payload = buildTestOptionsPayload(options)
+
+  testingModel.value = true
+  try {
+    if (testMode.value === 'custom') {
+      const res = await api.post(`/providers/${providerId}/test-custom`, {
+        model_id: customModelID,
+        ...payload
+      })
+      testResults.value = res.data.tests || []
+    } else {
+      const res = await api.post(`/providers/${providerId}/models/${testModelInfo.value?.id}/test`, payload)
+      testResults.value = res.data.tests || []
+    }
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.error || t('common.error'))
+  } finally {
+    testingModel.value = false
   }
 }
 
@@ -539,5 +563,34 @@ function sortByPrice(a: any, b: any): number {
   border-radius: 4px;
   color: #f56c6c;
   font-size: 13px;
+}
+
+.test-dialog-content {
+  padding-top: 4px;
+}
+
+.custom-model-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.custom-model-field .field-label {
+  color: #909399;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.custom-model-field .field-error {
+  color: #f56c6c;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.test-results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 </style>

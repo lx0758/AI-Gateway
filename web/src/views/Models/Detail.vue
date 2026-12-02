@@ -100,38 +100,38 @@
     </el-dialog>
 
     <el-dialog v-model="testDialogVisible" :title="t('provider.testModel') + ': ' + (model?.model || '')" width="700px">
-      <div v-if="testing" style="text-align: center; padding: 20px;">
-        <el-icon class="is-loading" :size="32"><Loading /></el-icon>
-        <p>{{ t('common.loading') }}</p>
-      </div>
-      <div v-else-if="testResults.length > 0">
-        <div v-for="mapping in testResults" :key="mapping.mapping_id" class="test-mapping-item">
-          <div class="test-mapping-header">
-            <span class="test-mapping-provider">{{ mapping.provider?.name }}</span>
-            <span class="test-mapping-arrow">→</span>
-            <span class="test-mapping-model">{{ mapping.provider_model?.display_name || mapping.provider_model?.model_id }}</span>
-          </div>
-          <div class="test-protocol-results">
-            <div v-for="(result, idx) in mapping.protocol_tests" :key="idx" class="test-protocol-item">
-              <div class="test-protocol-header">
-                <el-tag :type="result.success ? 'success' : 'danger'" size="small">
-                  {{ result.protocol.toUpperCase() }}
-                </el-tag>
-                <span class="test-protocol-status">
-                  {{ result.success ? t('common.success') : t('common.error') }}
-                  <span v-if="result.call_method === 'convert'" class="test-convert-badge">({{ t('provider.protocolConvert') }})</span>
-                </span>
-                <span class="test-protocol-latency">{{ result.latency_ms }}ms</span>
-                <span class="test-protocol-tokens">{{ result.input_tokens }}/{{ result.output_tokens }}</span>
-              </div>
-              <div v-if="result.response" class="test-response">{{ result.response }}</div>
-              <div v-if="result.error" class="test-error">{{ result.error }}</div>
+      <div class="test-dialog-content" style="padding-top: 4px">
+        <TestOptionsPanel ref="testOptionsRef" v-model:prompt="testPrompt" v-model:headers="testHeaders" v-model:maxTokens="testMaxTokens" />
+        <div v-if="testing" style="text-align: center; padding: 20px;">
+          <el-icon class="is-loading" :size="32"><Loading /></el-icon>
+          <p>{{ t('common.loading') }}</p>
+        </div>
+        <div v-else-if="testResults.length > 0">
+          <div
+            v-for="(mapping, mappingIndex) in testResults"
+            :key="mapping.mapping_id"
+            class="test-mapping-item"
+            :style="mappingIndex === 0 ? 'margin-top: 12px' : ''"
+          >
+            <div class="test-mapping-header">
+              <span class="test-mapping-provider">{{ mapping.provider?.name }}</span>
+              <span class="test-mapping-arrow">→</span>
+              <span class="test-mapping-model">{{ mapping.provider_model?.display_name || mapping.provider_model?.model_id }}</span>
+            </div>
+            <div class="test-protocol-results" style="display: flex; flex-direction: column; gap: 10px;">
+              <ProtocolTestResult v-for="(result, idx) in mapping.protocol_tests" :key="idx" :result="result" />
             </div>
           </div>
+        </div>
+        <div v-else style="text-align: center; padding: 20px; color: #909399;">
+          {{ t('provider.testNotStarted') }}
         </div>
       </div>
       <template #footer>
         <el-button @click="testDialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="testing" @click="startTest">
+          {{ testResults.length > 0 ? t('provider.retest') : t('provider.startTest') }}
+        </el-button>
       </template>
     </el-dialog>
   </div>
@@ -144,10 +144,21 @@ import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Rank, Loading } from '@element-plus/icons-vue'
 import CopyButton from '@/components/CopyButton.vue'
+import TestOptionsPanel from '@/components/TestOptionsPanel.vue'
+import ProtocolTestResult from '@/components/ProtocolTestResult.vue'
 import Sortable from 'sortablejs'
 import api from '@/api'
 import { formatContextDisplay } from '@/utils/format'
 import { compareName, sortByStatusThenName } from '@/utils/tableSort'
+import {
+  DEFAULT_TEST_MAX_TOKENS,
+  DEFAULT_TEST_PROMPT,
+  type HeaderRow,
+  buildTestOptionsPayload,
+  loadTestOptions,
+  saveTestOptions,
+  testOptionsScope
+} from '@/utils/testOptions'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -202,6 +213,11 @@ let sortableInstance: Sortable | null = null
 const testing = ref(false)
 const testDialogVisible = ref(false)
 const testResults = ref<any[]>([])
+const testHeaders = ref<HeaderRow[]>([])
+const testMaxTokens = ref(DEFAULT_TEST_MAX_TOKENS)
+const testPrompt = ref(DEFAULT_TEST_PROMPT)
+const testMapping = ref<Mapping | null>(null)
+const testOptionsRef = ref()
 
 const modelId = route.params.id as string
 
@@ -353,13 +369,29 @@ async function toggleMappingEnabled(mapping: Mapping) {
   await api.put(`/models/${modelId}/mappings/${mapping.id}`, { enabled: mapping.enabled })
 }
 
-async function testSingleMapping(mapping: Mapping) {
-  testing.value = true
+function testSingleMapping(mapping: Mapping) {
+  testMapping.value = mapping
   testResults.value = []
+  const saved = loadTestOptions(testOptionsScope('provider', mapping.provider_id))
+  testPrompt.value = saved.prompt
+  testHeaders.value = saved.headers
+  testMaxTokens.value = saved.max_tokens
   testDialogVisible.value = true
-  
+}
+
+async function startTest() {
+  const mapping = testMapping.value
+  if (!mapping) return
+  if (!testOptionsRef.value?.validate?.()) return
+  const options = { prompt: testPrompt.value, headers: testHeaders.value, max_tokens: testMaxTokens.value }
+  saveTestOptions(testOptionsScope('provider', mapping.provider_id), options)
+
+  testing.value = true
   try {
-    const res = await api.post(`/providers/${mapping.provider_id}/models/${mapping.provider_model_id}/test`)
+    const res = await api.post(
+      `/providers/${mapping.provider_id}/models/${mapping.provider_model_id}/test`,
+      buildTestOptionsPayload(options)
+    )
     testResults.value = [{
       mapping_id: mapping.id,
       provider: mapping.provider,
@@ -368,7 +400,6 @@ async function testSingleMapping(mapping: Mapping) {
     }]
   } catch (e: any) {
     ElMessage.error(e.response?.data?.error || t('common.error'))
-    testDialogVisible.value = false
   } finally {
     testing.value = false
   }
@@ -413,6 +444,10 @@ async function testSingleMapping(mapping: Mapping) {
   padding: 12px;
   border: 1px solid #e4e7ed;
   border-radius: 4px;
+}
+
+.test-mapping-item:first-child {
+  margin-top: 12px;
 }
 
 .test-mapping-item:last-child {
@@ -492,5 +527,9 @@ async function testSingleMapping(mapping: Mapping) {
   border-radius: 4px;
   color: #f56c6c;
   font-size: 13px;
+}
+
+.test-dialog-content {
+  padding-top: 4px;
 }
 </style>

@@ -41,7 +41,6 @@
         </el-table-column>
         <el-table-column :label="t('common.action')" width="240">
           <template #default="{ row }">
-            <el-button link type="success" @click="testModel(row)">{{ t('provider.test') }}</el-button>
             <el-button link type="primary" @click="showModelDialog(row)">{{ t('common.edit') }}</el-button>
             <el-button link type="default" @click="goDetail(row.id)">{{ t('common.detail') }}</el-button>
             <el-button link type="danger" @click="handleDeleteModel(row.id)">{{ t('common.delete') }}</el-button>
@@ -66,45 +65,6 @@
         <el-button type="primary" @click="handleModelSubmit" :loading="submitting">{{ t('common.save') }}</el-button>
       </template>
     </el-dialog>
-
-    <el-dialog v-model="testDialogVisible" :title="t('provider.testModel') + ': ' + (testModelInfo?.name || '')" width="700px">
-      <div v-if="testing" style="text-align: center; padding: 20px;">
-        <el-icon class="is-loading" :size="32"><Loading /></el-icon>
-        <p>{{ t('common.loading') }}</p>
-      </div>
-      <div v-else>
-        <div v-if="testResults.length === 0" style="text-align: center; padding: 20px; color: #909399;">
-          {{ t('common.noData') }}
-        </div>
-        <div v-for="mapping in testResults" :key="mapping.mapping_id" class="test-mapping-item">
-          <div class="test-mapping-header">
-            <span class="test-mapping-provider">{{ mapping.provider?.name }}</span>
-            <span class="test-mapping-arrow">→</span>
-            <span class="test-mapping-model">{{ mapping.provider_model?.display_name || mapping.provider_model?.model_id }}</span>
-          </div>
-          <div class="test-protocol-results">
-            <div v-for="(result, idx) in mapping.protocol_tests" :key="idx" class="test-protocol-item">
-              <div class="test-protocol-header">
-                <el-tag :type="result.success ? 'success' : 'danger'" size="small">
-                  {{ result.protocol.toUpperCase() }}
-                </el-tag>
-                <span class="test-protocol-status">
-                  {{ result.success ? t('common.success') : t('common.error') }}
-                  <span v-if="result.call_method === 'convert'" class="test-convert-badge">({{ t('provider.protocolConvert') }})</span>
-                </span>
-                <span class="test-protocol-latency">{{ result.latency_ms }}ms</span>
-                <span class="test-protocol-tokens">{{ result.input_tokens }}/{{ result.output_tokens }}</span>
-              </div>
-              <div v-if="result.response" class="test-response">{{ result.response }}</div>
-              <div v-if="result.error" class="test-error">{{ result.error }}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <template #footer>
-        <el-button @click="testDialogVisible = false">{{ t('common.cancel') }}</el-button>
-      </template>
-    </el-dialog>
   </div>
 </template>
 
@@ -113,7 +73,6 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Loading } from '@element-plus/icons-vue'
 import CopyButton from '@/components/CopyButton.vue'
 import api from '@/api'
 import { formatContextDisplay } from '@/utils/format'
@@ -140,11 +99,6 @@ const editingModel = ref<Model | null>(null)
 const modelFormRef = ref()
 const tableRef = ref()
 const defaultSort = getSortConfig('models', 'name')
-
-const testDialogVisible = ref(false)
-const testing = ref(false)
-const testModelInfo = ref<Model | null>(null)
-const testResults = ref<any[]>([])
 
 const modelForm = reactive({
   name: '',
@@ -237,23 +191,6 @@ async function toggleModelEnabled(model: Model) {
 
 function goDetail(id: number) {
   router.push(`/models/${id}`)
-}
-
-async function testModel(model: Model) {
-  testModelInfo.value = model
-  testResults.value = []
-  testing.value = true
-  testDialogVisible.value = true
-  
-  try {
-    const res = await api.post(`/models/${model.id}/test`)
-    testResults.value = res.data.tests || []
-  } catch (e: any) {
-    ElMessage.error(e.response?.data?.error || t('common.error'))
-    testDialogVisible.value = false
-  } finally {
-    testing.value = false
-  }
 }
 
 function handleSortChange({ prop, order }: any) {

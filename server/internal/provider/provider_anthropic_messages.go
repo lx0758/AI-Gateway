@@ -119,7 +119,6 @@ func (m *AnthropicProvider) SyncModels(providerID uint) ([]model.ProviderModel, 
 	return models, nil
 }
 
-
 func (m *AnthropicProvider) isStreaming(resp *http.Response) bool {
 	contentType := resp.Header.Get("Content-Type")
 	return len(resp.Header["Transfer-Encoding"]) > 0 ||
@@ -152,6 +151,7 @@ func (m *AnthropicProvider) ExecuteAnthropicMessagesRequest(c *gin.Context, pm *
 		return err
 	}
 
+	applyClientHeaders(c, req)
 	req.Header.Set("x-api-key", m.cfg.APIKey)
 	req.Header.Set("anthropic-version", "2023-06-01")
 	req.Header.Set("Content-Type", "application/json")
@@ -359,6 +359,7 @@ func (m *OpenAIProvider) ExecuteAnthropicMessagesRequest(c *gin.Context, pm *mod
 		return err
 	}
 
+	applyClientHeaders(c, req)
 	req.Header.Set("Authorization", "Bearer "+m.cfg.APIKey)
 	req.Header.Set("Content-Type", "application/json")
 
@@ -673,6 +674,7 @@ func (m *OpenAIProvider) convertOpenAIResponseToAnthropic(openAIResp []byte, usa
 	openAI.OpenAIUsage.toUsage(usage)
 	return result, nil
 }
+
 type toolCallState struct {
 	id        string
 	name      string
@@ -1029,6 +1031,7 @@ func (m *ResponsesProvider) ExecuteAnthropicMessagesRequest(c *gin.Context, pm *
 		return err
 	}
 	req = req.WithContext(c.Request.Context())
+	applyClientHeaders(c, req)
 	req.Header.Set("Authorization", "Bearer "+m.cfg.APIKey)
 	req.Header.Set("Content-Type", "application/json")
 
@@ -1197,9 +1200,9 @@ func convertAnthropicRequestToResponses(body []byte, upstreamModel string) (map[
 					}
 				case "tool_result":
 					toolOutputs = append(toolOutputs, map[string]interface{}{
-						"type":   "function_call_output",
+						"type":    "function_call_output",
 						"call_id": respString(block["tool_use_id"]),
-						"output": outputToText(block["content"]),
+						"output":  outputToText(block["content"]),
 					})
 				}
 			}

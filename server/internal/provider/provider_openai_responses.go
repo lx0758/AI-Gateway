@@ -379,6 +379,7 @@ func (m *ResponsesProvider) ExecuteOpenAIResponsesRequest(c *gin.Context, pm *mo
 	}
 
 	req = req.WithContext(c.Request.Context())
+	applyClientHeaders(c, req)
 	req.Header.Set("Authorization", "Bearer "+m.cfg.APIKey)
 	req.Header.Set("Content-Type", "application/json")
 
@@ -496,6 +497,7 @@ func (m *OpenAIProvider) ExecuteOpenAIResponsesRequest(c *gin.Context, pm *model
 		return err
 	}
 	req = req.WithContext(c.Request.Context())
+	applyClientHeaders(c, req)
 	req.Header.Set("Authorization", "Bearer "+m.cfg.APIKey)
 	req.Header.Set("Content-Type", "application/json")
 
@@ -1217,6 +1219,7 @@ func (m *AnthropicProvider) ExecuteOpenAIResponsesRequest(c *gin.Context, pm *mo
 		return err
 	}
 	req = req.WithContext(c.Request.Context())
+	applyClientHeaders(c, req)
 	req.Header.Set("x-api-key", m.cfg.APIKey)
 	req.Header.Set("anthropic-version", "2023-06-01")
 	req.Header.Set("Content-Type", "application/json")
